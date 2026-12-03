@@ -2,6 +2,7 @@ export { healthcareProfessionals, prescriptionPhotos } from './healthcareSchema'
 export { serviceProviders, serviceRequests } from './serviceSchema';
 import {
   mysqlTable,
+  primaryKey,
   mysqlEnum,
   serial,
   varchar,
@@ -120,6 +121,11 @@ export const listings = mysqlTable("listings", {
   status: mysqlEnum("status", ["pending", "approved", "rejected", "suspended", "terminated"]).notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+export const sellerFreeSlotChoices = mysqlTable("seller_free_slot_choices", {
+  sellerId: bigint("seller_id", { mode: "number", unsigned: true }).notNull(),
+  listingId: bigint("listing_id", { mode: "number", unsigned: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.sellerId, t.listingId] })]);
 
 export const restaurants = mysqlTable("restaurants", {
   id: serial("id").primaryKey(),

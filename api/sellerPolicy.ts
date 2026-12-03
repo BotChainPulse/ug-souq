@@ -1,5 +1,5 @@
 import { activePartnership, type PartnershipSnapshot } from "./partnershipPolicy";
-export const FREE_LISTING_LIMIT = 5;
+export const FREE_LISTING_LIMIT = 7;
 export const PRO_LISTING_LIMIT = 50;
 export const PRO_MONTHLY_FEE = 30_000;
 export const FREE_COMMISSION_RATE = 0.07;

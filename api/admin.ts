@@ -21,7 +21,7 @@ import {
   sellers, orders, orderItems, affiliates, products, listings,
   sellerAdBookings, deliveryPartners, adminAuditLogs, payouts,
   platformSettings, sellerContracts, notifications, returns, customers, marketingSubscribers,
-  sellerSubscriptions, sellerPlanPayments, sellerIdentityDocuments, paymentTransactions,
+  sellerSubscriptions, sellerPlanPayments, sellerFreeSlotChoices, sellerIdentityDocuments, paymentTransactions,
   plusMemberships, plusPayments
 } from "../db/schema";
 import { FREE_LISTING_LIMIT, PRO_COMMISSION_RATE, PRO_LISTING_LIMIT, PRO_MONTHLY_FEE, sellerPlan } from "./sellerPolicy";
@@ -289,7 +289,8 @@ export const adminRouter = createRouter({
       db.select({ sellerId: products.sellerId }).from(products),
     ]);
     const subscriptionRows = await db.select().from(sellerSubscriptions);
-    const listingRows = await db.select().from(listings);
+    const listingRows = await db.select({ id: listings.id, sellerId: listings.sellerId, name: listings.name, status: listings.status }).from(listings);
+    const freeSlotRows = await db.select().from(sellerFreeSlotChoices);
     const identityRows = await db.select({
       sellerId: sellerIdentityDocuments.sellerId,
       documentType: sellerIdentityDocuments.documentType,
@@ -326,6 +327,8 @@ export const adminRouter = createRouter({
         idPhotoName: undefined,
         identity: identityMap.get(Number(s.id)) ?? null,
         contracts: contractMap.get(Number(s.id)) ?? [],
+        freeSlotOptions: listingRows.filter(l => l.sellerId === s.id && l.status === "approved").map(({ id, name }) => ({ id, name })).sort((a, b) => a.id - b.id),
+        preferredFreeListingIds: freeSlotRows.filter(l => l.sellerId === s.id).map(l => l.listingId),
         plan: { ...plan, listingsUsed, freeLimit: FREE_LISTING_LIMIT, proLimit: PRO_LISTING_LIMIT, proMonthlyFee: PRO_MONTHLY_FEE },
       };
     }).sort((a, b) => (a.status === "pending" ? -1 : 0) - (b.status === "pending" ? -1 : 0));
@@ -481,6 +484,37 @@ export const adminRouter = createRouter({
       return { ok: true, retentionUntil: after.retentionUntil };
     }),
 
+  setSellerFreeSlots: publicQuery
+    .input(z.object({
+      key: z.string(), sellerId: z.number().int().positive(),
+      listingIds: z.array(z.number().int().positive()).max(FREE_LISTING_LIMIT)
+        .refine(ids => new Set(ids).size === ids.length, "Select each listing only once."),
+    }))
+    .mutation(async ({ input }) => {
+      requireAdmin(input.key);
+      return getDb().transaction(async tx => {
+        const [seller] = await tx.select({ id: sellers.id }).from(sellers)
+          .where(and(eq(sellers.id, input.sellerId), eq(sellers.status, "approved"))).for("update");
+        if (!seller) throw new TRPCError({ code: "NOT_FOUND", message: "Approved seller not found." });
+        const approved = await tx.select({ id: listings.id }).from(listings)
+          .where(and(eq(listings.sellerId, seller.id), eq(listings.status, "approved")));
+        const eligible = new Set(approved.map(l => l.id));
+        if (input.listingIds.some(id => !eligible.has(id))) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Select only this seller’s approved listings." });
+        }
+        const before = await tx.select({ listingId: sellerFreeSlotChoices.listingId }).from(sellerFreeSlotChoices)
+          .where(eq(sellerFreeSlotChoices.sellerId, seller.id));
+        await tx.delete(sellerFreeSlotChoices).where(eq(sellerFreeSlotChoices.sellerId, seller.id));
+        if (input.listingIds.length) await tx.insert(sellerFreeSlotChoices)
+          .values(input.listingIds.map(listingId => ({ sellerId: seller.id, listingId })));
+        await writeAudit({
+          key: input.key, action: "seller.plan.free_slots_chosen", entityType: "seller", entityId: seller.id,
+          beforeState: before.map(row => row.listingId), afterState: input.listingIds,
+        }, tx);
+        return { ok: true };
+      });
+    }),
+
   setSellerPlan: publicQuery
     .input(z.object({
       key: z.string(), sellerId: z.number(), plan: z.enum(["free", "pro"]),
@@ -504,7 +538,7 @@ export const adminRouter = createRouter({
           : null;
         const values = input.plan === "pro"
           ? { tier: "premium" as const, monthlyFee: PRO_MONTHLY_FEE, commissionRate: (PRO_COMMISSION_RATE * 100).toFixed(2), features: ["50 active listings", "5% marketplace commission"], startedAt: now, expiresAt, isActive: true }
-          : { tier: "free" as const, monthlyFee: 0, commissionRate: "7.00", features: ["5 active listings", "7% marketplace commission"], startedAt: now, expiresAt: null, isActive: false };
+          : { tier: "free" as const, monthlyFee: 0, commissionRate: "7.00", features: [`${FREE_LISTING_LIMIT} listing slots`, "7% marketplace commission"], startedAt: now, expiresAt: null, isActive: false };
         if (input.plan === "pro") {
           await tx.insert(sellerPlanPayments).values({
             sellerId: input.sellerId, plan: "pro", months: input.months,

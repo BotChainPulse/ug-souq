@@ -1,0 +1,14 @@
+# UGSouq one-product seller pilot
+**Draft for review. Do not send for signature before the operating checks below.**
+
+**Parties.** UGSouq contracting person or entity: [verified legal name and address]. Seller: [legal name, shop name, address and authorised representative]. Confirm the parties and their authority before agreement. A reserved trading name alone is not confirmation of who can sign.
+
+**Start with one product.** The seller nominates one in-stock item, confirms the model or variant, price in UGX and available quantity, and supplies accurate photos they can authorise UGSouq to use. UGSouq prepares the listing for the seller to review before it goes live. The seller supplies and sells the item; UGSouq provides the marketplace and publishes only approved listings.
+
+**Free and optional Pro.** Free has no recurring listing fee, includes up to seven listing slots, and carries a 7% commission on each seller item subtotal. The seller need not buy anything to join. If the seller chooses additional space, Seller Pro costs UGX 30,000 in full for 30 days after payment confirmation, provides up to 50 total slots and has a 5% commission. Delivery fees are excluded from the commission base. Paid ads and seller verification are separate. There is no automatic charge; early confirmed renewal adds 30 days to the current expiry. On expiry, the seller returns to Free. Support can record up to seven approved listings the seller selects. Unused places go to the oldest approved listings; extras are hidden without deletion and existing orders are unaffected. Pending listings count toward the allowance. Separately signed company pilots keep their own terms.
+
+**Before accepting orders.** Agree in writing: [price/stock], [who collects payment], [verified settlement route, timing and deductions], [delivery area, cost and responsible party], [returns, refund handling and timing], and [warranty provider, period and contact]. For electronics and fridges, confirm genuine stock, the exact model, warranty coverage, and responsibility for bulky delivery or installation. Do not activate checkout or accept payment until the agreed handling has been verified. Do not send identity or account evidence through public forms.
+
+**Change or exit.** Either party may ask to stop new listings or orders. Finish handling existing orders, outstanding amounts and consumer claims under the agreed terms. This draft does not appoint an exclusive distributor or guarantee sales or promotion.
+
+**Review and sign-off:** [Seller representative / date] · [UGSouq representative / date]. Have a qualified Ugandan adviser verify the final wording and applicable obligations before using it as an agreement. Confirm listing limits, payment confirmation, expiry behaviour and buyer support on staging before communicating these terms as live. Do not override prior signed agreements.

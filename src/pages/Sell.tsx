@@ -133,7 +133,7 @@ export default function Sell() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
             <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Free seller</p>
-            <h2 className="mt-1 text-lg font-extrabold">5 listing slots · 7% commission</h2>
+            <h2 className="mt-1 text-lg font-extrabold">7 listing slots · 7% commission</h2>
             <p className="mt-1 text-sm text-neutral-600">Start without a subscription. Commission applies only to the item subtotal when a sale is completed.</p>
           </div>
           <div className="rounded-2xl border border-violet-200 bg-violet-50 p-5">
@@ -322,7 +322,7 @@ export default function Sell() {
                     onChange={(e) => setForm((f) => ({ ...f, sellerContractAccepted: e.target.checked }))}
                     className="mt-1 accent-orange-600"
                   />
-                  I confirm the details are correct and agree to the Seller Contract, verification policy, buyer protection policy, and anti-fraud rules.
+                  <span>I confirm the details are correct and agree to the <a href="/terms#seller-terms" target="_blank" rel="noopener noreferrer" className="underline">Seller Terms</a>, verification policy, buyer protection policy, and anti-fraud rules.</span>
                 </label>
               </div>
             )}

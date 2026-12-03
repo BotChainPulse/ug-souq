@@ -1,3 +1,4 @@
+import { publicSellerListingSlot } from "./sellerListingVisibility";
 import { listingCardColumns } from "./listingColumns";
 import { readListingPhotos } from "../src/lib/listingPhotos";
 import { listingPhotosInput, photoRevision, validateListingPhotos } from "./listingPhotos";
@@ -190,7 +191,7 @@ export const appRouter = createRouter({
           .select({ listing: listings, seller: sellers })
           .from(listings)
           .innerJoin(sellers, eq(listings.sellerId, sellers.id))
-          .where(eq(listings.id, listingId));
+          .where(and(eq(listings.id, listingId), publicSellerListingSlot()));
         if (!listingRow || listingRow.listing.status !== "approved" || listingRow.seller.status !== "approved") return null;
         const { listing, seller } = listingRow;
         return {
@@ -252,7 +253,7 @@ export const appRouter = createRouter({
         .select({ listing: listingCardColumns, seller: sellers })
         .from(listings)
         .innerJoin(sellers, eq(listings.sellerId, sellers.id))
-        .where(eq(listings.sellerId, input.sellerId));
+        .where(and(eq(listings.sellerId, input.sellerId), publicSellerListingSlot()));
       const litems = lrows
         .filter(({ listing }) => listing.status === "approved")
         .map(({ listing, seller }) => ({
@@ -315,7 +316,7 @@ export const appRouter = createRouter({
           .select({ listing: listingCardColumns, seller: sellers })
           .from(listings)
           .innerJoin(sellers, eq(listings.sellerId, sellers.id))
-          .where(and(eq(listings.status, "approved"), eq(sellers.status, "approved")));
+          .where(and(eq(listings.status, "approved"), eq(sellers.status, "approved"), publicSellerListingSlot()));
         const litems = lrows
           .map(({ listing, seller }) => ({
             kind: "listing" as const,
@@ -359,7 +360,7 @@ export const appRouter = createRouter({
         ;
       const listingRows = await db.select({ listing: listingCardColumns, seller: sellers }).from(listings)
         .innerJoin(sellers, eq(listings.sellerId, sellers.id))
-        .where(and(eq(listings.status, "approved"), eq(sellers.status, "approved"), or(caseInsensitiveContains(listings.name, q), caseInsensitiveContains(listings.category, q))));
+        .where(and(eq(listings.status, "approved"), eq(sellers.status, "approved"), publicSellerListingSlot(), or(caseInsensitiveContains(listings.name, q), caseInsensitiveContains(listings.category, q))));
       const listingResults = listingRows.map(({ listing, seller }) => ({
         kind: "listing" as const, id: listing.id, sellerId: listing.sellerId,
         name: listing.name, slug: `listing-${listing.id}`, category: listing.category,
@@ -484,6 +485,7 @@ export const appRouter = createRouter({
                   eq(listings.id, requested.itemId),
                   eq(listings.status, "approved"),
                   eq(sellers.status, "approved"),
+                  publicSellerListingSlot(),
                 ))
                 .for("update");
               if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "A seller listing in your cart is no longer available." });
@@ -664,6 +666,8 @@ export const appRouter = createRouter({
       const partnershipRows = await db.select().from(sellerPartnerships).where(eq(sellerPartnerships.sellerId, row.id));
       const plan = sellerPlan(subscription, new Date(), partnershipRows.find(record => activePartnership(record)));
       const catalogueProducts = plan.tier === "partner" ? await db.select({ id: products.id }).from(products).where(eq(products.sellerId, row.id)) : [];
+      const visibleRows = await db.select({ id: listings.id }).from(listings).where(and(eq(listings.sellerId, row.id), eq(listings.status, "approved"), publicSellerListingSlot()));
+      const visibleIds = new Set(visibleRows.map(item => item.id));
       const listingsUsed = myListings.filter((listing) => !["rejected", "terminated"].includes(listing.status)).length + catalogueProducts.length;
       return {
         id: row.id,
@@ -672,7 +676,7 @@ export const appRouter = createRouter({
         district: row.district,
         verified: row.verified,
         status: row.status,
-        listings: myListings.map(listing => ({ ...listing, photoRevision: photoRevision(listing.imageData, listing.imageGallery) })),
+        listings: myListings.map(listing => ({ ...listing, pausedByPlan: listing.status === "approved" && !visibleIds.has(listing.id), photoRevision: photoRevision(listing.imageData, listing.imageGallery) })),
         plan: { ...plan, listingsUsed, monthlyFee: PRO_MONTHLY_FEE },
       };
     }),
@@ -711,53 +715,56 @@ export const appRouter = createRouter({
           throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof Error ? error.message : "Invalid offer." });
         }
         const db = getDb();
-        const [seller] = await db.select().from(sellers).where(eq(sellers.phone, input.phone.trim()));
-        if (!seller) throw new Error("No shop registered with this phone number. Register your shop first.");
-        if (seller.status !== "approved") throw new Error("Your shop must be approved before you can list items.");
-        if (input.isBranded && (!input.brandName || !input.authenticityEvidence || input.authenticityEvidence.length < 10)) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Branded goods require a brand name and supplier, invoice, serial-number or authorization evidence." });
-        }
-        const [subscription] = await db.select().from(sellerSubscriptions).where(eq(sellerSubscriptions.sellerId, seller.id));
-        const partnershipRows = await db.select().from(sellerPartnerships).where(eq(sellerPartnerships.sellerId, seller.id));
-        const plan = sellerPlan(subscription, new Date(), partnershipRows.find(record => activePartnership(record)));
-        const sellerListings = await db.select().from(listings).where(eq(listings.sellerId, seller.id));
-        const catalogueProducts = plan.tier === "partner" ? await db.select({ id: products.id }).from(products).where(eq(products.sellerId, seller.id)) : [];
-        const listingsUsed = sellerListings.filter((listing) => !["rejected", "terminated"].includes(listing.status)).length + catalogueProducts.length;
-        if (listingsUsed >= plan.listingLimit) {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: plan.tier === "free"
-              ? `Your five free listing slots are in use. Upgrade to Seller Pro for up to 50 active listings.`
-              : `Your ${plan.tier === "partner" ? "pilot" : "Seller Pro"} limit of ${plan.listingLimit} active listings is in use. Contact support for a larger business plan.`,
+        // Serialize slot admission so simultaneous uploads cannot both claim the last slot.
+        return db.transaction(async tx => {
+          const [seller] = await tx.select().from(sellers).where(eq(sellers.phone, input.phone.trim())).for("update");
+          if (!seller) throw new Error("No shop registered with this phone number. Register your shop first.");
+          if (seller.status !== "approved") throw new Error("Your shop must be approved before you can list items.");
+          if (input.isBranded && (!input.brandName || !input.authenticityEvidence || input.authenticityEvidence.length < 10)) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Branded goods require a brand name and supplier, invoice, serial-number or authorization evidence." });
+          }
+          const [subscription] = await tx.select().from(sellerSubscriptions).where(eq(sellerSubscriptions.sellerId, seller.id));
+          const partnershipRows = await tx.select().from(sellerPartnerships).where(eq(sellerPartnerships.sellerId, seller.id));
+          const plan = sellerPlan(subscription, new Date(), partnershipRows.find(record => activePartnership(record)));
+          const sellerListings = await tx.select().from(listings).where(eq(listings.sellerId, seller.id));
+          const catalogueProducts = plan.tier === "partner" ? await tx.select({ id: products.id }).from(products).where(eq(products.sellerId, seller.id)) : [];
+          const listingsUsed = sellerListings.filter((listing) => !["rejected", "terminated"].includes(listing.status)).length + catalogueProducts.length;
+          if (listingsUsed >= plan.listingLimit) {
+            throw new TRPCError({
+              code: "FORBIDDEN",
+              message: plan.tier === "free"
+                ? `Your ${plan.listingLimit} free listing slots are in use. Upgrade to Seller Pro for up to 50 active listings.`
+                : `Your ${plan.tier === "partner" ? "pilot" : "Seller Pro"} limit of ${plan.listingLimit} active listings is in use. Contact support for a larger business plan.`,
+            });
+          }
+          const [row] = await tx.insert(listings).values({
+            sellerId: seller.id,
+            name: input.name,
+            category: input.category,
+            price: input.price,
+            oldPrice: null,
+            ...offer,
+            stock: sizes.length ? sizes.reduce((sum, size) => sum + size.stock, 0) : input.stock,
+            sizeOptions: sizes.length ? JSON.stringify(sizes) : null,
+            productType: input.productType ?? null, requiresSize: input.requiresSize ?? false, specifications: specifications.length ? JSON.stringify(specifications) : null,
+            condition: input.condition,
+            warrantyMonths: input.condition === "new" ? 0 : input.warrantyMonths,
+            imageNote: input.imageNote ?? "Photo uploaded by seller",
+            ...photos,
+            isBranded: input.isBranded,
+            brandName: input.isBranded ? input.brandName : null,
+            authenticityEvidence: input.isBranded ? input.authenticityEvidence : null,
+            status: "pending",
+          }).$returningId();
+          await tx.insert(notifications).values({
+            type: "listing_pending",
+            title: "New Listing Pending Review",
+            message: `${seller.shopName} added ${input.name}`,
+            entityType: "listing",
+            entityId: String(row.id),
           });
-        }
-        const [row] = await db.insert(listings).values({
-          sellerId: seller.id,
-          name: input.name,
-          category: input.category,
-          price: input.price,
-          oldPrice: null,
-          ...offer,
-          stock: sizes.length ? sizes.reduce((sum, size) => sum + size.stock, 0) : input.stock,
-          sizeOptions: sizes.length ? JSON.stringify(sizes) : null,
-          productType: input.productType ?? null, requiresSize: input.requiresSize ?? false, specifications: specifications.length ? JSON.stringify(specifications) : null,
-          condition: input.condition,
-          warrantyMonths: input.condition === "new" ? 0 : input.warrantyMonths,
-          imageNote: input.imageNote ?? "Photo uploaded by seller",
-          ...photos,
-          isBranded: input.isBranded,
-          brandName: input.isBranded ? input.brandName : null,
-          authenticityEvidence: input.isBranded ? input.authenticityEvidence : null,
-          status: "pending",
-        }).$returningId();
-        await db.insert(notifications).values({
-          type: "listing_pending",
-          title: "New Listing Pending Review",
-          message: `${seller.shopName} added ${input.name}`,
-          entityType: "listing",
-          entityId: String(row.id),
+          return { id: row.id };
         });
-        return { id: row.id };
       }),
     updateListingPhotos: publicQuery.input(z.object({
       phone: z.string().trim().min(9).max(32), id: z.number().int().positive(),
@@ -793,8 +800,7 @@ export const appRouter = createRouter({
         if (!seller) throw new TRPCError({ code: "NOT_FOUND", message: "No shop is registered with this phone number." });
         if (seller.status !== "approved") throw new TRPCError({ code: "BAD_REQUEST", message: "Your shop must be approved before booking an advert." });
 
-        const sellerListings = await db.select().from(listings).where(eq(listings.sellerId, seller.id));
-        const selectedListing = sellerListings.find((listing) => listing.id === input.listingId && listing.status === "approved");
+        const [selectedListing] = await db.select().from(listings).where(and(eq(listings.sellerId, seller.id), eq(listings.id, input.listingId), eq(listings.status, "approved"), publicSellerListingSlot()));
         if (!selectedListing) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "You need at least one approved product listing before booking an advert." });
         }
