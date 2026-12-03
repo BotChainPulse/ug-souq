@@ -6,6 +6,7 @@ import { SERVICE_TABLE_SQL } from '../db/serviceSchema';
 import { startServiceNotificationScheduler } from './serviceNotifications';
 import { paymentReturnPath } from './paymentReturn';
 import { listingPrice } from "../src/lib/listingOffer";
+import { publicSellerListingSlot, SELLER_FREE_SLOT_CHOICES_SQL } from "./sellerListingVisibility";
 import { PARTNERSHIP_TABLE_SQL } from "./partnershipPolicy";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -25,6 +26,7 @@ async function ensureStartupSchema() {
   const raw: any = (db as any).$client;
   const client: any = typeof raw.promise === "function" ? raw.promise() : raw;
   await client.query(PARTNERSHIP_TABLE_SQL);
+  await client.query(SELLER_FREE_SLOT_CHOICES_SQL);
   for (const stmt of SERVICE_TABLE_SQL) await client.query(stmt);
   for (const stmt of HEALTHCARE_TABLE_SQL) await client.query(stmt);
 
@@ -338,12 +340,13 @@ app.get("/api/ads/active", async (c) => {
             eq(listings.id, booking.listingId),
             eq(listings.sellerId, seller.id),
             eq(listings.status, "approved"),
+            publicSellerListingSlot(),
           ))
           .limit(1)
       : await db
           .select()
           .from(listings)
-          .where(and(eq(listings.sellerId, seller.id), eq(listings.status, "approved")))
+          .where(and(eq(listings.sellerId, seller.id), eq(listings.status, "approved"), publicSellerListingSlot()))
           .orderBy(desc(listings.createdAt))
           .limit(1);
 

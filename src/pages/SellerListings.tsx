@@ -398,6 +398,7 @@ export default function SellerListings() {
         {seller && seller.listings.length > 0 && (
           <div className="mt-6 bg-white rounded-2xl border border-neutral-200 p-6">
             <h2 className="font-extrabold flex items-center gap-2"><Package size={18} style={{ color: ORANGE }} /> My listings</h2>
+            {seller.listings.some(l => l.pausedByPlan) && <p className="mt-2 text-sm text-amber-800">Your extra listings are saved but hidden. Contact support to choose which seven approved listings stay visible on Free.</p>}
             <div className="mt-4 divide-y divide-neutral-100">
               {seller.listings.map((l) => (
                 <div key={l.id} className="py-3">
@@ -416,7 +417,7 @@ export default function SellerListings() {
                       {readSizes(l.sizeOptions).length > 0 && <p className="text-xs text-neutral-600 break-words">Sizes: {readSizes(l.sizeOptions).map(size => `${size.label}: ${size.stock}`).join(" · ")}</p>}
                     </div>
                   </div>
-                  <div className="text-right shrink-0"><StatusPill status={l.status} />{l.offerPercent && <p className="mt-1 text-xs text-neutral-600">{l.offerPercent}% offer · {listingPrice(l).offerActive ? 'within offer window' : 'outside offer window'}</p>}</div>
+                  <div className="text-right shrink-0">{l.pausedByPlan ? <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Paused by plan</span> : <StatusPill status={l.status} />}{l.offerPercent && <p className="mt-1 text-xs text-neutral-600">{l.offerPercent}% offer · {listingPrice(l).offerActive ? 'within offer window' : 'outside offer window'}</p>}</div>
                 </div>
                 {approved && !['suspended', 'terminated'].includes(l.status) && <ListingPhotoManager listing={l} phone={searched} onSaved={() => { void lookup.refetch() }} /> }
                 </div>

@@ -7,8 +7,8 @@ import {
 } from "./sellerPolicy";
 
 describe("seller commercial policy", () => {
-  it("gives a free seller five listing slots at seven percent commission", () => {
-    expect(sellerPlan(null)).toMatchObject({ tier: "free", listingLimit: FREE_LISTING_LIMIT, commissionRate: 0.07 });
+  it("gives a free seller seven listing slots at seven percent commission", () => {
+    expect(sellerPlan(null)).toMatchObject({ tier: "free", listingLimit: 7, commissionRate: 0.07 });
   });
 
   it("gives an active Pro seller fifty slots at five percent commission", () => {
