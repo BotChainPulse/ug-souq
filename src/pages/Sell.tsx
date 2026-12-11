@@ -7,6 +7,7 @@ import {
 import { ORANGE, WA_LINK } from '../lib/site'
 import { trpc } from '@/providers/trpc'
 import SellerAdBookingForm from '../components/SellerAdBookingForm'
+import { FREE_LISTING_LIMIT } from '../../contracts/sellerPlan'
 
 const steps = ['Shop details', 'Verification', 'Payout', 'Review & submit']
 
@@ -133,7 +134,7 @@ export default function Sell() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
             <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Free seller</p>
-            <h2 className="mt-1 text-lg font-extrabold">5 listing slots · 7% commission</h2>
+            <h2 className="mt-1 text-lg font-extrabold">{FREE_LISTING_LIMIT} listing slots · 7% commission</h2>
             <p className="mt-1 text-sm text-neutral-600">Start without a subscription. Commission applies only to the item subtotal when a sale is completed.</p>
           </div>
           <div className="rounded-2xl border border-violet-200 bg-violet-50 p-5">

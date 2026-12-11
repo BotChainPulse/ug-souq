@@ -28,7 +28,7 @@ import { bootstrapRouter } from "./bootstrap";
 import { migrateRouter } from "./migrate";
 import { syncDemoGroceries } from "./demoGroceries";
 import { getServerDeliveryQuote, validateRequestedItems } from "./orderValidation";
-import { commissionForLine, PRO_MONTHLY_FEE, sellerPlan } from "./sellerPolicy";
+import { commissionForLine, PRO_LISTING_LIMIT, PRO_MONTHLY_FEE, sellerPlan } from "./sellerPolicy";
 import { encryptIdentity, identityFingerprint, IDENTITY_CONSENT_VERSION, identityStorageReady, parseIdentityDocumentDataUrl } from "./identity";
 import { createPesapalPayment, pesapalConfigured } from "./pesapal";
 import { pilotDeliveryFee } from "./plusPilot";
@@ -727,7 +727,7 @@ export const appRouter = createRouter({
           throw new TRPCError({
             code: "FORBIDDEN",
             message: plan.tier === "free"
-              ? `Your five free listing slots are in use. Upgrade to Seller Pro for up to 50 active listings.`
+              ? `All ${plan.listingLimit} free listing slots are in use. Upgrade to Seller Pro for up to ${PRO_LISTING_LIMIT} active listings.`
               : `Your ${plan.tier === "partner" ? "pilot" : "Seller Pro"} limit of ${plan.listingLimit} active listings is in use. Contact support for a larger business plan.`,
           });
         }

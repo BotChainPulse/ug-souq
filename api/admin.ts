@@ -504,7 +504,7 @@ export const adminRouter = createRouter({
           : null;
         const values = input.plan === "pro"
           ? { tier: "premium" as const, monthlyFee: PRO_MONTHLY_FEE, commissionRate: (PRO_COMMISSION_RATE * 100).toFixed(2), features: ["50 active listings", "5% marketplace commission"], startedAt: now, expiresAt, isActive: true }
-          : { tier: "free" as const, monthlyFee: 0, commissionRate: "7.00", features: ["5 active listings", "7% marketplace commission"], startedAt: now, expiresAt: null, isActive: false };
+          : { tier: "free" as const, monthlyFee: 0, commissionRate: "7.00", features: [`${FREE_LISTING_LIMIT} listing slots`, "7% marketplace commission"], startedAt: now, expiresAt: null, isActive: false };
         if (input.plan === "pro") {
           await tx.insert(sellerPlanPayments).values({
             sellerId: input.sellerId, plan: "pro", months: input.months,
