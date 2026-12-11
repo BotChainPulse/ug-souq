@@ -38,6 +38,25 @@ describe('seller listings through the public API, isolated from production', () 
     expect(db.values[0]).toMatchObject({ price: 10000, oldPrice: null, offerPercent: 10, status: 'pending' })
     expect(db.values[0].offerEndsAt).toEqual(new Date(input.offerEndsAt))
   })
+  it('reports and enforces seven free slots across approved and pending listings', async () => {
+    const existing = ['approved', 'approved', 'approved', 'approved', 'approved', 'pending', 'rejected', 'terminated']
+      .map((status, i) => ({ ...listing, id: i + 1, status }))
+    db.rows = [[seller], existing, [], []]
+    expect(await caller().sellers.lookup({ phone: input.phone })).toMatchObject({
+      plan: { tier: 'free', listingsUsed: 6, listingLimit: 7 },
+    })
+
+    db.rows = [[seller], [], [], existing]
+    await expect(caller().sellers.addListing(input)).resolves.toHaveProperty('id')
+    expect(db.values[0]).toMatchObject({ status: 'pending' })
+
+    db.insert.mockClear()
+    db.rows = [[seller], [], [], [...existing, { ...listing, id: 9, status: 'pending' }]]
+    await expect(caller().sellers.addListing(input)).rejects.toMatchObject({
+      code: 'FORBIDDEN', message: expect.stringContaining('All 7 free listing slots are in use'),
+    })
+    expect(db.insert).not.toHaveBeenCalled()
+  })
   it('persists extra photos with the main photo on a new listing', async () => {
     db.rows = [[seller], [], [], []]
     const extra = 'data:image/jpeg;base64,' + Buffer.from([255, 216, 255, ...Array(27).fill(0)]).toString('base64')

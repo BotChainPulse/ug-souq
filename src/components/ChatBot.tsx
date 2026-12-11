@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { MessageCircle, X, Send } from 'lucide-react'
 import { ORANGE } from '../lib/site'
+import { FREE_LISTING_LIMIT } from '../../contracts/sellerPlan'
 
 type Msg = { from: 'bot' | 'user'; text: string; links?: { label: string; to: string }[] }
 
@@ -21,7 +22,7 @@ function answer(q: string): Msg {
   if (t.includes('food') || t.includes('kfc') || t.includes('chicken')) return { from: 'bot', text: 'UG Souq Food delivers from KFC Kampala, Chicken Tonight, Chips & Chicken Express, Cafe Javas, local kitchens and more — in under 45 minutes.', links: [{ label: 'Order food', to: '/food' }] }
   if (t.includes('payment')) return { from: 'bot', text: 'We accept MTN MoMo, Airtel Money, and cash on delivery. No card needed. Your MoMo PIN is never seen or stored by us.' }
   if (t.includes('return') || t.includes('refund')) return { from: 'bot', text: 'Every order has Buyer Protection: 7-day returns on products, and food issues reported within 2 hours get a refund or credit.', links: [{ label: 'Returns & refunds', to: '/returns' }] }
-  if (t.includes('open a shop') || t.includes('sell')) return { from: 'bot', text: 'Opening a shop is free with up to 5 listing slots and 7% commission. Seller Pro is UGX 30,000 per 30 days for up to 50 slots and 5% commission. Verification and ads are separate.', links: [{ label: 'Open a shop', to: '/sell' }] }
+  if (t.includes('open a shop') || t.includes('sell')) return { from: 'bot', text: `Opening a shop is free with up to ${FREE_LISTING_LIMIT} listing slots and 7% commission. Seller Pro is UGX 30,000 per 30 days for up to 50 slots and 5% commission. Verification and ads are separate.`, links: [{ label: 'Open a shop', to: '/sell' }] }
   if (t.includes('verification')) return { from: 'bot', text: 'Verification means an administrator confirms your identity details and business location. Eligible sellers receive a blue badge and search priority. Review time depends on the evidence available.', links: [{ label: 'How verification works', to: '/verification' }] }
   if (t.includes('document')) return { from: 'bot', text: 'You\'ll need your National ID or passport details, business district and landmark, payout number, and a TIN only for a registered company. The public registration form does not collect ID photographs.', links: [{ label: 'Start registration', to: '/sell' }] }
   if (t.includes('payout')) return { from: 'bot', text: 'Eligible seller payouts are calculated from delivered and paid order lines, after the recorded commission. The approved payout schedule and method are confirmed during seller onboarding.' }
