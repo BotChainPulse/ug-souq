@@ -5,7 +5,7 @@ import ServiceRegister from './pages/ServiceRegister'
 import ServiceInbox from './pages/ServiceInbox'
 import ServiceProfile from './pages/ServiceProfile'
 import ServiceTerms from './pages/ServiceTerms'
-import { Routes, Route, useLocation } from 'react-router'
+import { Routes, Route, Link, Navigate, useLocation } from 'react-router'
 import { useEffect } from 'react'
 import { CartProvider } from './lib/cart'
 import ChatBot from './components/ChatBot'
@@ -55,6 +55,21 @@ import Wishlist from './pages/Wishlist'
 import SellerPage from './pages/SellerPage'
 import Plus from './pages/Plus'
 import Support from './pages/Support'
+import { isMalformedSupportPath } from './lib/supportLink'
+
+function UnmatchedPage() {
+  const { pathname } = useLocation()
+  if (isMalformedSupportPath(pathname)) return <Navigate to="/support" replace />
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 px-5 py-16 text-neutral-900 dark:text-neutral-100">
+      <h1 className="text-3xl font-extrabold">Page not found</h1>
+      <p>This link may be incomplete or outdated. You can still visit our Help Centre or return to the market.</p>
+      <Link to="/support" className="font-bold text-emerald-700 underline dark:text-emerald-400">Open Help Centre</Link>
+      <Link to="/" className="font-bold text-emerald-700 underline dark:text-emerald-400">Return to UG Souq</Link>
+    </main>
+  )
+}
 
 export default function App() {
   const location = useLocation()
@@ -123,6 +138,7 @@ export default function App() {
         <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/plus" element={<Plus />} />
         <Route path="/support" element={<Support />} />
+        <Route path="*" element={<UnmatchedPage />} />
       </Routes>
     </CartProvider>
   )
