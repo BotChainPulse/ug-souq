@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { trpc } from '../providers/trpc'
 import { clearAdminSessionKey, getAdminSessionKey, setAdminSessionKey } from '../lib/adminSession'
 import BuyersPanel from '../components/admin/BuyersPanel'
+import ReturnsPanel from '../components/admin/ReturnsPanel'
 import { NotificationsPanel, PaymentsPanel, PlusMembersPanel, ReportsPanel } from '../components/admin/OperationsPanels'
 import {
   LayoutDashboard, Store, Package, ShoppingCart, Users, CreditCard,
@@ -622,61 +623,6 @@ function Deliveries({ adminKey }: { adminKey: string }) {
 }
 
 // ============================================
-// RETURNS
-// ============================================
-function Returns({ adminKey }: { adminKey: string }) {
-  const [statusFilter, setStatusFilter] = useState<string>("all")
-  const { data, isLoading, error, refetch } = trpc.admin.returns.useQuery({ key: adminKey, status: statusFilter === "all" ? undefined : statusFilter }, { enabled: !!adminKey })
-  const updateReturn = trpc.admin.updateReturnStatus.useMutation({ onSuccess: () => refetch() })
-  if (isLoading) return <Loading />
-  if (error) return <QueryError title="Failed to load returns" error={error.message} onRetry={() => refetch()} />
-  const list = (data as any[]) ?? []
-  const rColors: Record<string, string> = { requested: "bg-amber-100 text-amber-700", approved: "bg-blue-100 text-blue-700", rejected: "bg-red-100 text-red-700", picked_up: "bg-sky-100 text-sky-700", refunded: "bg-emerald-100 text-emerald-700", closed: "bg-neutral-100 text-neutral-700" }
-  return (
-    <div className="space-y-4">
-      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-2 rounded-lg border border-neutral-200 text-sm bg-white w-full sm:w-auto">
-        <option value="all">All Status</option>
-        {["requested","approved","rejected","picked_up","refunded","closed"].map(s => <option key={s} value={s}>{s.replace("_", " ").toUpperCase()}</option>)}
-      </select>
-      <div className="space-y-3">
-        {list.length === 0 && <p className="text-neutral-500">No returns found.</p>}
-        {list.map((r: any, i: number) => (
-          <div key={i} className="bg-white rounded-xl border border-neutral-200 p-4">
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="font-bold text-sm">Order #{r?.orderId ?? r?.orderCode ?? "-"}</span>
-              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${rColors[r?.status] || rColors.requested}`}>{r?.status ?? "requested"}</span>
-            </div>
-            <p className="text-sm text-neutral-600">{r?.customerName ?? "-"} · {r?.customerPhone ?? "-"}</p>
-            <p className="text-sm text-neutral-600 mt-1"><strong>Reason:</strong> {r?.reason ?? "-"}</p>
-            <p className="text-sm text-neutral-600"><strong>Refund:</strong> UGX {(r?.refundAmount ?? 0).toLocaleString()}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {r?.status === "requested" && (
-                <><button onClick={() => { if (window.confirm("Approve return?")) updateReturn.mutate({ key: adminKey, id: Number(r?.id), status: "approved" }) }} disabled={updateReturn.isPending}
-                  className="text-sm px-3 py-1.5 bg-blue-600 text-white rounded-lg disabled:opacity-50">Approve</button>
-                  <button onClick={() => { if (window.confirm("Reject return?")) updateReturn.mutate({ key: adminKey, id: Number(r?.id), status: "rejected" }) }} disabled={updateReturn.isPending}
-                    className="text-sm px-3 py-1.5 bg-red-600 text-white rounded-lg disabled:opacity-50">Reject</button></>
-              )}
-              {r?.status === "approved" && (
-                <button onClick={() => { if (window.confirm("Mark picked up?")) updateReturn.mutate({ key: adminKey, id: Number(r?.id), status: "picked_up" }) }} disabled={updateReturn.isPending}
-                  className="text-sm px-3 py-1.5 bg-sky-600 text-white rounded-lg disabled:opacity-50">Mark Picked Up</button>
-              )}
-              {r?.status === "picked_up" && (
-                <button onClick={() => { const reference = window.prompt("Enter the verified manual refund transaction/reference. This records proof; it does not send money."); if (reference?.trim()) updateReturn.mutate({ key: adminKey, id: Number(r?.id), status: "refunded", adminNotes: `Manual refund reference: ${reference.trim()}` }) }} disabled={updateReturn.isPending}
-                  className="text-sm px-3 py-1.5 bg-emerald-600 text-white rounded-lg disabled:opacity-50">Record manual refund</button>
-              )}
-              {r?.status === "refunded" && (
-                <button onClick={() => { if (window.confirm("Close return?")) updateReturn.mutate({ key: adminKey, id: Number(r?.id), status: "closed" }) }} disabled={updateReturn.isPending}
-                  className="text-sm px-3 py-1.5 bg-neutral-600 text-white rounded-lg disabled:opacity-50">Close</button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ============================================
 // SELLER ADS
 // ============================================
 function SellerAds({ adminKey }: { adminKey: string }) {
@@ -1017,7 +963,7 @@ export default function Admin() {
           {tab === "accounts" && <Accounts adminKey={adminKey} />}
           {tab === "payouts" && <Payouts adminKey={adminKey} />}
           {tab === "deliveries" && <Deliveries adminKey={adminKey} />}
-          {tab === "returns" && <Returns adminKey={adminKey} />}
+          {tab === "returns" && <ReturnsPanel adminKey={adminKey} />}
           {tab === "ads" && <SellerAds adminKey={adminKey} />}
           {tab === "marketing" && <MarketingSubscribers adminKey={adminKey} />}
           {tab === "notifications" && <NotificationsPanel adminKey={adminKey} />}
