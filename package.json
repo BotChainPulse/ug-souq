@@ -99,6 +99,7 @@
     "esbuild": "^0.27.2",
     "prettier": "^3.7.4",
     "vitest": "^4.0.16",
-    "drizzle-kit": "^0.31.8"
+    "drizzle-kit": "^0.31.8",
+    "happy-dom": "^21.0.4"
   }
 }
